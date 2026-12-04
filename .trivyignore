@@ -1,0 +1,5 @@
+# The image deliberately runs as root so it can read every file in the
+# mounted data, including root-owned files. Privileges are restricted at
+# the container level instead: cap_drop ALL (+ CAP_SETGID for crond),
+# read-only root filesystem — see docker-compose.yaml.
+AVD-DS-0002

@@ -1,5 +1,3 @@
-export start
-
 __humantime() {
   num=$1
   min=0

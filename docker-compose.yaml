@@ -1,0 +1,91 @@
+---
+# restic-docker
+# Secure compose file following OWASP Docker Security guidelines.
+# The container runs as root so it can read every file you point it at
+# (including root-owned files), so privileges are restricted at the
+# container level instead: all capabilities dropped and a read-only root
+# filesystem.
+
+services:
+  # ==========================================================================
+  # Restic backup container with scheduled backup/forget/prune operations
+  # ==========================================================================
+  restic:
+    image: ghcr.io/davidosomething/restic-docker:latest
+    container_name: restic
+    restart: unless-stopped
+
+    # ------------------------------------------------------------------
+    # Data to back up — mounted read-only; restic only needs to read it.
+    # ------------------------------------------------------------------
+    volumes:
+      - ./data:/data:ro
+
+    environment:
+      # --- Required -----------------------------------------------------
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY:?required}
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD:?required}
+
+      # --- Schedules and options (defaults shown) -----------------------
+      BACKUP_CRON: "${BACKUP_CRON:-0 1 * * *}"
+      FORGET_CRON: "${FORGET_CRON:-}"
+      PRUNE_CRON: "${PRUNE_CRON:-}"
+      RESTIC_BACKUP_ARGS: "${RESTIC_BACKUP_ARGS:-}"
+      RESTIC_FORGET_ARGS: "${RESTIC_FORGET_ARGS:-}"
+      RESTIC_TAG: "${RESTIC_TAG:-latest}"
+      TZ: "${TZ:-America/New_York}"
+
+      # --- Backblaze B2 --------------------------------------------------
+      B2_ACCOUNT_ID: "${B2_ACCOUNT_ID:-}"
+      B2_ACCOUNT_KEY: "${B2_ACCOUNT_KEY:-}"
+
+      # --- Optional notifications ----------------------------------------
+      GOTIFY: "${GOTIFY:-}"
+      WEBHOOK_SUCCESS: "${WEBHOOK_SUCCESS:-}"
+      WEBHOOK_TOKEN: "${WEBHOOK_TOKEN:-}"
+
+    # ------------------------------------------------------------------
+    # OWASP: Drop all capabilities — restic needs none of them.
+    # CAP_SETGID is re-added because busybox crond calls setgroups()
+    # before running each job. (no-new-privileges is intentionally not
+    # set: it blocks that same setgroups() call. The image contains no
+    # setuid binaries, so little is lost.)
+    # ------------------------------------------------------------------
+    cap_drop:
+      - ALL
+    cap_add:
+      - CAP_SETGID
+
+    # ------------------------------------------------------------------
+    # OWASP: Read-only root filesystem with tmpfs for the few paths the
+    # container writes: cron logs, the generated crontab, and the restic
+    # cache. The cache lives in tmpfs and is rebuilt on restart.
+    # /etc/crontabs is the real path behind Alpine's /var/spool/cron
+    # symlink.
+    # ------------------------------------------------------------------
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64M
+      - /var/log:rw,noexec,nosuid,size=8M
+      - /etc/crontabs:rw,noexec,nosuid,size=1M
+      - /var/cache/restic:rw,noexec,nosuid,size=256M
+
+    # ------------------------------------------------------------------
+    # Resource limits — protect the host from runaway memory/CPU usage
+    # ------------------------------------------------------------------
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 256M
+
+    # ------------------------------------------------------------------
+    # Health check — fails until the first snapshot exists, which also
+    # surfaces missing or wrong RESTIC_REPOSITORY / RESTIC_PASSWORD.
+    # ------------------------------------------------------------------
+    healthcheck:
+      test: ["CMD", "sh", "-c", "restic snapshots --json | grep -q '\"id\"'"]
+      interval: 1h
+      timeout: 10s
+      start_period: 30s
+      retries: 3

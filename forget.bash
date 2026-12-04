@@ -9,7 +9,8 @@ __log "[INFO] RESTIC_FORGET_ARGS: ${RESTIC_FORGET_ARGS}"
 
 if [ -n "${RESTIC_FORGET_ARGS}" ]; then
   start=$(date +%s)
-  restic forget "${RESTIC_FORGET_ARGS}"
+  # shellcheck disable=SC2086
+  restic forget ${RESTIC_FORGET_ARGS}
   rc=$?
   end=$(date +%s)
   elapsed="$(__humantime "$((end-start))")"

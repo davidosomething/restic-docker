@@ -1,0 +1,99 @@
+---
+name: lint
+
+on:
+  push:
+    branches: ["dev"]
+  pull_request:
+    branches: ["dev"]
+
+# Cancel in-progress runs on the same ref
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    name: Lint GitHub Actions workflows
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install actionlint and shellcheck
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          SHELLCHECK_VERSION: 0.11.0
+        run: |
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          curl -fsSL "${base}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin actionlint
+          base="https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}"
+          curl -fsSL "${base}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | tar -xJ
+          mv "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/
+          actionlint -version
+
+      # actionlint auto-detects shellcheck in PATH and lints `run:` scripts too
+      - name: Run actionlint
+        run: actionlint -color
+
+  shellcheck:
+    name: Lint bash scripts
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install shellcheck
+        env:
+          SHELLCHECK_VERSION: 0.11.0
+        run: |
+          base="https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}"
+          curl -fsSL "${base}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | tar -xJ
+          mv "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/
+          shellcheck --version
+
+      - name: Run shellcheck
+        run: shellcheck ./*.bash
+
+  yaml:
+    name: Lint and format-check YAML
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install yamllint and yamlfmt
+        env:
+          YAMLLINT_VERSION: 1.38.0
+          YAMLFMT_VERSION: 0.21.0
+        run: |
+          pipx install "yamllint==${YAMLLINT_VERSION}"
+          base="https://github.com/google/yamlfmt/releases/download/v${YAMLFMT_VERSION}"
+          curl -fsSL "${base}/yamlfmt_${YAMLFMT_VERSION}_Linux_x86_64.tar.gz" | tar -xz
+          mv yamlfmt /usr/local/bin/
+          yamlfmt -version
+
+      - name: Run yamllint
+        run: ~/.local/bin/yamllint .
+
+      - name: Run yamlfmt check
+        run: yamlfmt -lint .
+
+  compose-config:
+    name: Validate docker-compose.yaml
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Validate compose file
+        env:
+          # compose interpolates these required variables; dummy values are
+          # enough for a structural validation
+          RESTIC_REPOSITORY: dummy-repo
+          RESTIC_PASSWORD: dummy-password
+        run: docker compose -f docker-compose.yaml config -q

@@ -1,0 +1,7 @@
+[tools]
+actionlint = "latest"
+devcontainer-cli = "latest"
+hadolint = "latest"
+shellcheck = "latest"
+yamlfmt = "latest"
+yamllint = "latest"

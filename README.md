@@ -5,6 +5,27 @@ I'll be maintaining this version for my own use.
 
 ## Usage
 
+### Docker Compose
+
+A hardened example is provided in [`docker-compose.yaml`](docker-compose.yaml),
+following the
+[OWASP Docker Security](https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html)
+guidelines: the container runs as root so it can read every file you point
+it at (including root-owned files), but all capabilities are dropped and
+the root filesystem is read-only.
+
+To use it:
+
+1. Create a `.env` file next to the compose file with at least
+   `RESTIC_REPOSITORY` and `RESTIC_PASSWORD` (plus `B2_ACCOUNT_ID` /
+   `B2_ACCOUNT_KEY` if using Backblaze B2).
+2. `docker compose up -d`
+
+> **Note for rootless podman users:** even running as root, a rootless
+> container can only read files owned by your user on the host (the kernel
+> maps container root to your host user). Backing up host-root-owned files
+> requires rootful docker.
+
 ### Environment Variables
 
 - [REQUIRED] `RESTIC_REPOSITORY` - the location of your restic repository. For
@@ -40,6 +61,13 @@ I'll be maintaining this version for my own use.
 ### Mounting your data
 
 - Mount all folders to the `/data` folder on the container.
+- The container runs as root so it can read files regardless of their
+  permissions (subject to the rootless podman limitation above). Mounting
+  `/data` read-only is recommended since restic only reads from it.
+- If some files cannot be read, the backup is still saved, but reported as
+  failed: a warning is logged and the webhook receives
+  `success=false` with the error `backup incomplete: some files could not
+  be read`.
 
 ## Credit
 

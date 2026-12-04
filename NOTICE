@@ -1,0 +1,25 @@
+restic-docker
+Copyright 2025 David O'Trakoun
+
+This product includes software developed by:
+
+  - restic (https://github.com/restic/restic)
+    Copyright restic developers
+    Licensed under the BSD 2-Clause License
+
+  - Alpine Linux (https://www.alpinelinux.org/)
+    Copyright Alpine Linux Development Team
+    Licensed under the MIT License
+
+  - GNU bash (https://www.gnu.org/software/bash/)
+    Copyright Free Software Foundation, Inc.
+    Licensed under the GNU General Public License, version 3
+
+  - curl (https://curl.se/)
+    Copyright Daniel Stenberg and curl contributors
+    Licensed under the curl License
+
+This project is derived from:
+
+  - csumpter/restic-docker (https://github.com/csumpter/restic-docker)
+  - lobaro/restic-backup-docker (https://github.com/lobaro/restic-backup-docker)

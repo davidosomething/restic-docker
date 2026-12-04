@@ -1,3 +1,5 @@
-[*.bash]
-indent_size=2
-indent_style=space
+root = true
+
+[*]
+indent_size = 2
+indent_style = space

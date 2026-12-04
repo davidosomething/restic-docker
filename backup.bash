@@ -20,6 +20,13 @@ if [[ $rc == 0 ]]; then
   __log "[INFO] Backup succeeded after ${elapsed}"
   __notify "backup complete" "succeeded after ${elapsed}"
   __webhook_notify "true" ""
+elif [[ $rc == 3 ]]; then
+  # restic exit 3: the snapshot was saved, but some files could not be read.
+  # Report it as a failure so skipped files are never silently missed.
+  __log "[WARN] Backup completed after ${elapsed}, but some files could not be read"
+  __notify "backup incomplete" "completed with unreadable files after ${elapsed}"
+  __webhook_notify "false" "backup incomplete: some files could not be read"
+  exit 1
 else
   __log "[ERROR] Backup failed after ${elapsed}"
   __notify "backup failed" "failed after ${elapsed}"
