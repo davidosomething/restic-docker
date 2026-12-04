@@ -78,7 +78,8 @@ jobs:
           yamlfmt -version
 
       - name: Run yamllint
-        run: ~/.local/bin/yamllint .
+        # pipx on the runner installs to /opt/pipx_bin, which is on PATH
+        run: yamllint .
 
       - name: Run yamlfmt check
         run: yamlfmt -lint .
