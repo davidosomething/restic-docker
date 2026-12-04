@@ -19,6 +19,10 @@ jobs:
   lint:
     name: Run checks via mise
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      security-events: write  # to upload zizmor SARIF results
+
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -29,6 +33,19 @@ jobs:
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92  # v5.5.0
         with:
           install_args: actionlint shellcheck yamllint yamlfmt hadolint zizmor
+
+      # Upload zizmor findings to the Security tab even when they fail the
+      # run below, so results are visible while a fix is in progress.
+      - name: Run zizmor with SARIF output
+        continue-on-error: true
+        run: mise exec -- zizmor --format sarif .github/workflows > results.sarif
+
+      - name: Upload zizmor results to GitHub Security tab
+        if: hashFiles('results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2  # v4.38.2
+        with:
+          sarif_file: results.sarif
+          category: zizmor
 
       - name: Run tests via mise
         run: mise run test
