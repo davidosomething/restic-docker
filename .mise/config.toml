@@ -7,3 +7,83 @@ hadolint = "latest"
 shellcheck = "0.11.0"
 yamlfmt = "0.21.0"
 yamllint = "1.38.0"
+"zizmor" = "1.33.1"
+
+[tasks.lint]
+description = "Run all linters"
+depends = [
+  "lint:compose",
+  "lint:dockerfile",
+  "lint:shell",
+  "lint:workflows",
+  "lint:yaml",
+]
+
+[tasks.test]
+description = "Run all checks (lint + mise doctor + mise audit)"
+depends = ["lint", "ci:mise:doctor", "ci:mise:audit"]
+
+[tasks."ci:mise:doctor"]
+description = "Check mise doctor for errors and warnings"
+run = '''
+mise doctor --json 2>/dev/null | jq -e '
+  (.errors // []) as $errors
+  | (.warnings // [] | map(select(test("^new mise version") | not))) as $warnings
+  | if ($errors | length > 0) then
+      "ERRORS:\n\($errors | join("\n"))\n" | halt_error(1)
+    elif ($warnings | length > 0) then
+      "WARNINGS:\n\($warnings | join("\n"))\n" | halt_error(1)
+    else
+      "mise OK"
+    end
+'
+'''
+
+[tasks."ci:mise:audit"]
+description = "Fail on known vulnerabilities in mise-managed tools (needs mise >= 2026.11.12)"
+run = '''
+# CVE-2026-124249: python has no fixed release yet (global config). Drop
+# from the list once patched.
+mise audit --json | jq -e '
+  [.vulnerabilities[] | select(.id != "CVE-2026-124249")] | length == 0
+' >/dev/null || { mise audit; exit 1; }
+'''
+
+[tasks."lint:shell"]
+description = "Lint bash scripts with shellcheck"
+run = "shellcheck ./*.bash"
+
+[tasks."lint:yaml"]
+description = "Lint YAML files with yamllint and yamlfmt"
+depends = ["lint:yaml:yamllint", "lint:yaml:yamlfmt"]
+
+[tasks."lint:yaml:yamllint"]
+description = "Lint YAML files with yamllint"
+run = "yamllint ."
+
+[tasks."lint:yaml:yamlfmt"]
+description = "Check YAML formatting with yamlfmt"
+run = "yamlfmt -lint ."
+
+[tasks."lint:workflows"]
+description = "Lint GitHub Actions workflows"
+depends = ["lint:workflows:actionlint", "lint:workflows:zizmor"]
+
+[tasks."lint:workflows:actionlint"]
+description = "Lint workflow syntax and shell scripts with actionlint"
+run = "actionlint -color .github/workflows/*.yaml"
+
+[tasks."lint:workflows:zizmor"]
+description = "Audit workflow security with zizmor"
+run = "zizmor .github/workflows/*.yaml"
+
+[tasks."lint:dockerfile"]
+description = "Lint the Dockerfile with hadolint"
+run = "hadolint Dockerfile"
+
+[tasks."lint:compose"]
+description = "Validate docker-compose.yaml"
+run = '''
+RESTIC_REPOSITORY=dummy-repo RESTIC_PASSWORD=dummy-password \
+  docker compose -f docker-compose.yaml config -q
+'''

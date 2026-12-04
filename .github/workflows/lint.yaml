@@ -16,78 +16,19 @@ permissions:
   contents: read
 
 jobs:
-  actionlint:
-    name: Lint GitHub Actions workflows
+  lint:
+    name: Run checks via mise
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install actionlint and shellcheck
-        env:
-          ACTIONLINT_VERSION: 1.7.12
-          SHELLCHECK_VERSION: 0.11.0
-        run: |
-          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
-          curl -fsSL "${base}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
-            | tar -xz -C /usr/local/bin actionlint
-          base="https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}"
-          curl -fsSL "${base}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | tar -xJ
-          mv "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/
-          actionlint -version
-
-      # actionlint auto-detects shellcheck in PATH and lints `run:` scripts too
-      - name: Run actionlint
-        run: actionlint -color
-
-  shellcheck:
-    name: Lint bash scripts
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Install shellcheck
-        env:
-          SHELLCHECK_VERSION: 0.11.0
-        run: |
-          base="https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}"
-          curl -fsSL "${base}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz" | tar -xJ
-          mv "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/
-          shellcheck --version
-
-      - name: Run shellcheck
-        run: shellcheck ./*.bash
-
-  yaml:
-    name: Lint and format-check YAML
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Set up mise (installs yamllint and yamlfmt from .mise/config.toml)
+      - name: Set up mise (installs tools from .mise/config.toml)
         uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92  # v5.5.0
         with:
-          install_args: yamllint yamlfmt
+          install_args: actionlint shellcheck yamllint yamlfmt hadolint zizmor
 
-      - name: Run yamllint
-        run: mise exec -- yamllint .
-
-      - name: Run yamlfmt check
-        run: mise exec -- yamlfmt -lint .
-
-  compose-config:
-    name: Validate docker-compose.yaml
-    runs-on: ubuntu-26.04
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-
-      - name: Validate compose file
-        env:
-          # compose interpolates these required variables; dummy values are
-          # enough for a structural validation
-          RESTIC_REPOSITORY: dummy-repo
-          RESTIC_PASSWORD: dummy-password
-        run: docker compose -f docker-compose.yaml config -q
+      - name: Run tests via mise
+        run: mise run test
