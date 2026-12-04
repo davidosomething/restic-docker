@@ -66,23 +66,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      - name: Install yamllint and yamlfmt
-        env:
-          YAMLLINT_VERSION: 1.38.0
-          YAMLFMT_VERSION: 0.21.0
-        run: |
-          pipx install "yamllint==${YAMLLINT_VERSION}"
-          base="https://github.com/google/yamlfmt/releases/download/v${YAMLFMT_VERSION}"
-          curl -fsSL "${base}/yamlfmt_${YAMLFMT_VERSION}_Linux_x86_64.tar.gz" | tar -xz
-          mv yamlfmt /usr/local/bin/
-          yamlfmt -version
+      - name: Set up mise (installs yamllint and yamlfmt from .mise/config.toml)
+        uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92  # v5.5.0
+        with:
+          install_args: yamllint yamlfmt
 
       - name: Run yamllint
-        # pipx on the runner installs to /opt/pipx_bin, which is on PATH
-        run: yamllint .
+        run: mise exec -- yamllint .
 
       - name: Run yamlfmt check
-        run: yamlfmt -lint .
+        run: mise exec -- yamlfmt -lint .
 
   compose-config:
     name: Validate docker-compose.yaml
